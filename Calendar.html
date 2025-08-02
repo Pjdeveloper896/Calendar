@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Scheduler with FullCalendar</title>
+
+  <!-- Tailwind CSS (via CDN for simplicity) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Vue.js -->
+  <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.min.js"></script>
+
+  <!-- jQuery (required by FullCalendar) -->
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+  <!-- FullCalendar CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/fullcalendar@3.2.0/dist/fullcalendar.min.css" rel="stylesheet">
+
+  <!-- FullCalendar JS -->
+  <script src="https://cdn.jsdelivr.net/npm/moment@2.29.1/moment.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@3.2.0/dist/fullcalendar.min.js"></script>
+
+  <style>
+    /* Custom Styling */
+    .calendar-day:hover {
+      background-color: #e0f7fa;
+    }
+
+    /* Add Task Button Section - Opaque and Positioned at the Bottom */
+    .add-task-section {
+      background-color: rgba(0, 0, 0, 0.5); /* 50% opacity black background */
+      position: absolute;
+      bottom: -60px;
+      width: 100%;
+      padding: 10px;
+    }
+    input [type = text]{
+        position: absolute;
+        bottom: -52px;
+    }
+    input [type = date]{
+        position: absolute;
+        bottom: -55px;
+    }
+  </style>
+</head>
+
+<body class="bg-gray-100">
+
+  <div id="app" class="container mx-auto p-6 relative">
+    <!-- Calendar Section -->
+    <div class="mb-6">
+      <h2 class="text-3xl font-semibold text-center text-blue-600 mb-4">Task Calendar</h2>
+      <div id="calendar"></div>
+    </div>
+
+    <!-- Task List Section -->
+    <div class="mb-6">
+      <h2 class="text-3xl font-semibold text-center text-blue-600 mb-4">Scheduled Tasks</h2>
+      <ul>
+        <li v-for="task in tasks" :key="task.date" class="bg-white p-4 mb-4 shadow-md rounded-lg">
+          <div class="flex justify-between">
+            <div class="font-semibold">{{ task.title }}</div>
+            <div class="text-sm text-gray-500">{{ task.date }}</div>
+            <div class="space-x-2">
+              <button class="bg-yellow-500 text-white p-1 rounded" @click="editTask(task)">Edit</button>
+              <button class="bg-red-500 text-white p-1 rounded" @click="deleteTask(task)">Delete</button>
+            </div>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Add Task Section (Positioned below the calendar and opaque) -->
+    <div v-if="isModalOpen" class="add-task-section flex justify-center items-center">
+      <div class="bg-white p-6 rounded-lg shadow-md max-w-sm w-full">
+        <h3 class="text-xl font-semibold text-center text-blue-600 mb-4">Add Task</h3>
+        <input type="text" v-model="newTask.title" placeholder="Task Title" class="w-full p-2 border border-gray-300 rounded mb-4" />
+        <input type="date" v-model="newTask.date" class="w-full p-2 border border-gray-300 rounded mb-4" />
+        <div class="flex justify-between mt-4">
+          <button class="bg-blue-500 text-white p-2 rounded" @click="addTask">Add Task</button>
+          <button class="bg-red-500 text-white p-2 rounded" @click="closeModal">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    new Vue({
+      el: '#app',
+      data() {
+        return {
+          tasks: [],
+          newTask: { title: '', date: '' },
+          isModalOpen: false,
+          currentTask: null
+        };
+      },
+      methods: {
+        // Initialize FullCalendar
+        initializeCalendar() {
+          $('#calendar').fullCalendar({
+            events: (start, end, timezone, callback) => {
+              const events = this.tasks.map(task => ({
+                title: task.title,
+                start: task.date,
+                description: task.title
+              }));
+              callback(events);
+            },
+            dayClick: (date) => {
+              this.newTask.date = date.format('YYYY-MM-DD');
+              this.isModalOpen = true;
+            },
+            eventClick: (calEvent) => {
+              this.currentTask = calEvent;
+              this.newTask.title = calEvent.title;
+              this.newTask.date = calEvent.start.format('YYYY-MM-DD');
+              this.isModalOpen = true;
+            }
+          });
+        },
+        // Add a task
+        addTask() {
+          console.log(this.newTask.title);  // Debugging the task title input
+          if (this.newTask.title && this.newTask.date) {
+            if (this.currentTask) {
+              this.currentTask.title = this.newTask.title;
+              this.currentTask.start = this.newTask.date;
+            } else {
+              this.tasks.push({
+                title: this.newTask.title,
+                date: this.newTask.date
+              });
+            }
+            this.closeModal();
+            $('#calendar').fullCalendar('refetchEvents'); // Refresh FullCalendar
+            this.newTask = { title: '', date: '' }; // Reset task form
+            this.currentTask = null;
+          } else {
+            alert('Please provide both a title and a date.');
+          }
+        },
+        // Close the modal
+        closeModal() {
+          this.isModalOpen = false;
+        },
+        // Edit a task
+        editTask(task) {
+          this.currentTask = task;
+          this.newTask.title = task.title;
+          this.newTask.date = task.date;
+          this.isModalOpen = true;
+        },
+        // Delete a task
+        deleteTask(task) {
+          const index = this.tasks.indexOf(task);
+          if (index !== -1) {
+            this.tasks.splice(index, 1);
+            $('#calendar').fullCalendar('refetchEvents'); // Refresh FullCalendar
+          }
+        }
+      },
+      mounted() {
+        this.initializeCalendar(); // Initialize the calendar when the component is mounted
+      }
+    });
+  </script>
+
+</body>
+
+</html>
